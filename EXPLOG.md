@@ -9719,6 +9719,72 @@ registered afterwards.
 - A 4-seed scratch smoke test (Chris: load 0.5 until a camp's herd first reaches 100, then 5; tools/smoke_loadswitch.jsonl)
   runs alongside at 3179cf3. It is not part of this batch.
 
+## exp024 amendment, 2026-11-28 (before any run queued; the reviewer's caf1d2c)
+**1. What is already scored, and no test on these seeds.**
+- HPH20 is exp020's REF and LOAD05 is exp020's LOAD05: the same arguments apart from logging. The LHon470 probe
+  reproduces exp020's REF s1 with 0 differ.
+- exp020's follow-up already scored REF's channel mean steps, herd-born, over A and T (EXPLOG, the table under "Where the
+  lost herd-born goats are selected"):
+  - d1 spooked − walk: A −0.0000, T +0.0013;
+  - d2 ranOff − spooked: A +0.0000, T +0.0000;
+  - d3 rejoined − ranOff: A +0.0014, T +0.0011;
+  - d4 refetched − ranOff: A −0.0034, T −0.0039;
+  - d5 lostRun − ranOff: A +0.0141, T +0.0235;
+  - d7 lostRun − refetched: A +0.0172, T +0.0273;
+  - and, in B and C, d7 +0.0307 and +0.0698, d1 +0.0160 and +0.0464.
+- So Measure 3's differences in means for HPH20 and LOAD05 (spooked − walk, ranOff − spooked, rejoined − ranOff,
+  refetched − ranOff, lostRun − refetched) are a reproduction of scored values, and are reported as one. HPH10 has no
+  scored channel means.
+- **Measure 5 is dropped**, both readings. Its 0.02 lay between d7's scored A and T medians, and no ground independent
+  of those values was set.
+- **Registered now:** any test of Chris's frame (stage 1 coupled, then the herd closing around low R) runs on seeds
+  that have not been run (9 onward), and is registered before they run. Nothing in exp024 is read as such a test.
+
+**2. HPH10 runs 3200 years** (tools/exp024.jsonl, amended here):
+- jump_tab confirms no J after the last year − 400 (jump_tab.py:51). exp022's HPH10 s8 has J 2766, so a 3000-year run
+  could not confirm it.
+- At 3200 years, J up to 2800 is confirmed. k stays 2 (rows every 2nd year, histPeriod 10), which ledgerHistEvery 10
+  allows.
+- J is this batch's own, from its own rows, as exp020's was. It is reported beside exp022's J (and exp020's for HPH20
+  and LOAD05).
+- A seed with no J by the last year − 400: A runs to the end and the seed is named (exp020's rule).
+
+**3. Herd against wild on the same rows.**
+- The herd-wild comparison (Measure 4: overlap, difference in means) uses histHerd against hist − histHerd, at the same
+  hist row (every histPeriod years: 5 in HPH20 and LOAD05, 10 in HPH10).
+- The stock's ledgerHist histogram, which sums 10 year-ends, is used only against the other ledger channels.
+
+**4. Tail or shift: per-bucket rates.** For each R bucket, per seed and phase, by origin (Measure 3b):
+- ranOff / walk, as run-offs per walking goat-day;
+- lostRun / walk;
+- lostRun / ranOff;
+- refetched / ranOff.
+
+These say whether the lost come from the herd's top buckets at a higher rate (a tail), or at the same rate in every
+bucket (the whole herd shifted).
+
+**5. Reading rules.**
+- **Floor:** a histogram is read for a seed, record or phase and origin only if its n ≥ 20, exp020's floor. Below it,
+  it is "not read" and printed as such. An empty histogram is "not read".
+- A difference or overlap is read only when both its histograms are read. A per-bucket rate is read only where its
+  denominator in that bucket is ≥ 20.
+- **Signs:** each difference is the first named minus the second, as Measure 3 lists them (spooked − walk, ranOff −
+  spooked, rejoined − ranOff, refetched − ranOff, lostRun − refetched, cap − stock, born − stock). Herd − wild for
+  Measure 4.
+- **Records and phases:** a 10-year record belongs to the phase that holds its middle year (from + 4.5). The record
+  holding J is also printed on its own.
+- **Measure 5's search start:** moot, since Measure 5 is dropped.
+
+**6. Minor.**
+- The Why's numbers for exp020's means ("about 0.82 to 0.4-0.55", and the rest) were read by eye from tools/prej_fig.py's
+  figures. They are not printed by a tool, and nothing is scored on them.
+- ledgerhist_check.py's header now says the first record covers one year (9-9, before herding).
+- Check 4 runs on the annual arms, HPH20 and LOAD05, not on HPH10. Check 5 needs the per-camp ledger, which is off in
+  the batch, so it ran on the LHon470 probe only.
+
+**Where this stands.** This is written before any exp024 run is queued. The only outputs are the probes' checks. The
+smoke test (scratch, unrelated arm) is still running, and nobody has read it.
+
 ## [RETROSPECTIVE 2026-10-25] Trials before this ledger existed (not pre-registered)
 
 Backfilled from `results/*/batch.log` launch times matched to the git history, the settings files, and

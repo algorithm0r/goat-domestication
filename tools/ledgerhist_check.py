@@ -2,13 +2,14 @@
 #   python tools/ledgerhist_check.py FILE.json [--bad count|bucket|ledger]
 # Checks, each must hold (exit 1 on the first that does not):
 #  1. every ledgerHist record covers ledgerHistEvery years (years [from, to], to + 1 a multiple of it), and consecutive
-#     records follow on (the next from = this to + 1), apart from the first, which starts at the first channel event;
+#     records follow on (the next from = this to + 1), apart from the first, which covers one year only (year
+#     ledgerHistEvery - 1, before herding, normally empty: the accumulator starts at that year end);
 #  2. per record, channel and origin: the histogram's 20 counts sum to the record's count n (s[k][o][0]);
 #  3. the summed R lies inside the bounds the buckets allow: sum over buckets of count x k/20 <= summed R <= count x (k+1)/20;
-#  4. with annual year rows (recordEvery 1), the counts over the record's years equal the year rows' own counters, summed:
+#  4. with annual year rows (recordEvery 1; not in a thinned run such as exp024's HPH10), the counts over the record's years equal the year rows' own counters, summed:
 #     cap = captured, born + bornW = herdBirths, lostRun = runOffLost, lostRun + lostNight = escaped, spooked = spooked,
 #     caught = alarmCaught, ranOff = ranOff, rejoined = rejoined, refetched = refetched, stock = herded summed;
-#  5. if the run also has the per-camp ledger (logLedger), every channel's count and summed R over the record's years and
+#  5. if the run also has the per-camp ledger (logLedger; off in exp024's batch, so check 5 runs on its LHon470 probe only), every channel's count and summed R over the record's years and
 #     camps equal the ledger's (summed R to 1e-3 per record).
 # --bad shows the checks can fail: count adds one to a bucket of the first non-empty histogram (2 must fail); bucket moves
 # every goat of the first histogram with 5 or more to the bucket at the far end from their mean (3 must fail: a single
