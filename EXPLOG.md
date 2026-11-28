@@ -9785,6 +9785,31 @@ bucket (the whole herd shifted).
 **Where this stands.** This is written before any exp024 run is queued. The only outputs are the probes' checks. The
 smoke test (scratch, unrelated arm) is still running, and nobody has read it.
 
+## exp024 note, 2026-11-28 (before any exp024 output is read; the reviewer's 6cac1f0)
+**1. Which phase a record belongs to.** The amendment's rule ("the middle year (from + 4.5)") is ambiguous. Phase
+boundaries fall between whole year labels, so a J that ends in 5 splits a record 5/5. For example, J 405 splits record
+400-409 (labels 401-410) into 401-405 (A) and 406-410 (B). The reviewer's 353b29b had said no record could fall on a
+boundary; that was wrong.
+- **Registered now:** a record's middle is its label middle, (from + to)/2 + 1. A record goes in phase a..b when
+  a − 1 < middle ≤ b. So a record that J or J + 100 splits 5/5 goes in the later phase. This is the rule
+  tools/lhist_tab.py already uses (1ae0a57), and its selftest pins it: J 405 → B, J 406 → A.
+
+**2. cap − stock and born − stock.**
+- A goat's origin is fixed: captured (gsc 0) or herd-born. So cap holds only the captured origin and born only the
+  herd-born origin. Read by origin, these pairs compare the incoming goats only with the herd goats of their own origin.
+- **Registered now:** these pairs are read as Measure 3 against the stock with both origins pooled, per record and per
+  phase. The stock is read only when its pooled n ≥ 20. The per-origin rows stay in the tsvs as descriptive. The five
+  event pairs are read by origin, as before.
+
+**3. The captured share has a floor** (6cac1f0 point 3). Measure 4's captured share of the stock is read only when the
+stock's n ≥ 20; below that it is "not read". Captures per year is a count of events and has no floor.
+
+**Where this stands.**
+- At the time of writing, 18 of the 24 runs are done and the rest are running.
+- No one has read any exp024 output: not the steward, not analysis (its message of 2026-11-28), not the reviewer (6cac1f0).
+- The raw checks have not been run.
+- The amendment's other rules stand.
+
 ## [RETROSPECTIVE 2026-10-25] Trials before this ledger existed (not pre-registered)
 
 Backfilled from `results/*/batch.log` launch times matched to the git history, the settings files, and

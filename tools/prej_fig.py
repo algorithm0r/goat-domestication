@@ -9,7 +9,8 @@
 # distribution. J is ledger_tab's / load_tab's (jump_tab.herd_series(d, 100) after 500, jump at >= 100 held 400 years).
 # Panels per seed: top, the herd's R distribution by year (share of herd goats per bucket) from 401 to J + `to`, with
 # mean-R lines for the herd stock, the wild (hist - histHerd), ranOff, refetched and lostRun; bottom, herd size (herded, three
-# camps) and, in red, the realized load (ledger day.load / day.days summed over camps), with the floor 0.25 dotted.
+# camps) and, in red, the realized load (ledger day.load / day.days summed over camps; without a ledger, the row's loadMean),
+# with the run's floor (minLoad) dotted. In a loadSwitchHerd run, red dotted lines mark each camp's switch year.
 import json, sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, matplotlib
@@ -78,10 +79,16 @@ def main():
         for y in hx:
             L = D = 0.0
             for c in rows[y].get('ledger') or []: L += c['day']['load']; D += c['day']['days']
+            if not D and rows[y].get('loadMean') is not None: L, D = rows[y]['loadMean'], 1   # no ledger: the row's loadMean (exp022 on)
             ld.append(L / D if D else np.nan)
-        a2 = axs[1][j].twinx(); a2.plot(hx, ld, color='#d00000', lw=0.8); a2.axhline(0.25, color='#d00000', ls=':', lw=0.8)
+        sw = next((rows[y]['loadSwitchYear'] for y in sorted(rows, reverse=True) if rows[y].get('loadSwitchYear')), None)
+        for v in (sw or []):                                                  # loadSwitchHerd runs: each camp's switch year
+            if v is not None:
+                for a in (ax, axs[1][j]): a.axvline(v + 1, color='#d00000', ls=':', lw=0.8)
+        fl = float((d.get('_parameters') or d.get('params') or {}).get('minLoad', 0.25))   # the run's floor
+        a2 = axs[1][j].twinx(); a2.plot(hx, ld, color='#d00000', lw=0.8); a2.axhline(fl, color='#d00000', ls=':', lw=0.8)
         a2.set_ylim(0, max(1.0, np.nanmax(ld) * 1.05)); a2.tick_params(labelsize=7, colors='#d00000')
-        if j == len(seeds) - 1: a2.set_ylabel('load (red; dotted 0.25)', fontsize=8, color='#d00000')
+        if j == len(seeds) - 1: a2.set_ylabel('load (red; dotted = floor)', fontsize=8, color='#d00000')
     sm = plt.cm.ScalarMappable(cmap=cmap, norm=plt.Normalize(0, 100))
     fig.colorbar(sm, ax=axs.ravel().tolist(), fraction=0.02, pad=0.01, label='% of herd goats')   # all axes, so the columns stay aligned
     fig.savefig(out, dpi=130, bbox_inches='tight'); print(out)
