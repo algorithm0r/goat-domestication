@@ -209,6 +209,12 @@ var DataManager = class DataManager {
       rec.ledger = ys.ledger.map((L, c) => ({ flow: map(L.flow), ev: map(L.ev), stock: r4(stock[c]),
         day: { days: L.day.days, herd: L.day.herd, load: +L.day.load.toFixed(4), herders: L.day.herders, walk: r4(L.day.walk), kept: r4(L.day.kept), other: L.day.other.slice() } }));
     }
+    if (PARAMETERS.logLedgerHist) {                                 // the ledger's R histograms (World.lhYearEnd, 2026-11-28)
+      const every = Math.max(1, Math.round(PARAMETERS.ledgerHistEvery || 10)), re = Math.max(1, Math.round(PARAMETERS.recordEvery || 1));
+      if (every % re !== 0) throw new Error(`ledgerHistEvery ${every} must be a multiple of recordEvery ${re}`);
+      const lh = w.lhYearEnd(); if (lh) rec.ledgerHist = lh;
+    }
+    if (PARAMETERS.loadSwitchHerd > 0 && w.loadSwitchYear) rec.loadSwitchYear = w.loadSwitchYear.slice();   // loadSwitchHerd: year each camp switched (null: not yet)
     for (const sw in DIAG_FIELDS) if (diagOff(sw)) delete rec[DIAG_FIELDS[sw]];   // switched-off diagnostics left out
     if ((w.year + 1) % Math.max(1, Math.round(PARAMETERS.recordEvery || 1)) === 0) this.years.push(rec);   // recordEvery (2026-11-19)
     w.resetYearStats();

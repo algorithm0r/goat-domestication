@@ -248,6 +248,10 @@ var PARAMETERS = {
                           // every herd goat, bucks included, and cull among all of them by keep value; 0 = breeding does and young only
   herdPerHerder: 20,      // goats one herder watches before spooking rises: spook × max(minLoad, herd / herdPerHerder)
   minLoad: 0.25,
+  loadSwitchHerd: 0,      // > 0 (2026-11-28, Chris's smoke test: "load 0.5 until herd size 100 (for first time) then load 5
+                          // after"): a camp's load follows the rule above until its own herd, counted at dawn, first reaches
+                          // this many goats; from then on it is loadAfter for the rest of the run. 0 = off
+  loadAfter: 5,           // loadSwitchHerd: the camp's load after its switch
   offtakeRate: 0.1,       // share of the herd slaughtered for meat per year (chosen by cullRule); an experimental variable
   captureRate: 0.2,       // chance per hunting attempt that a hunter tries to take a goat alive instead (from herdingAt)
   captureFear: 0.35,      // tethering: a herd goat with R × fearOfHumans at or above this stays tethered
@@ -434,6 +438,10 @@ var PARAMETERS = {
                           // camp, every goat entering and leaving the herd (count and summed R, captured / herd-born), the
                           // herder's spook events, and a midday sample of load, keepers and who walks with the herder.
                           // Off by default (it is large); output only: no draws, the run is the same either way
+  logLedgerHist: 0,       // years[].ledgerHist (2026-11-28; Chris: "we really need that histogram data"): R histograms (20
+                          // buckets over 0-1) of the goats in each ledger channel, pooled over camps, captured / herd-born,
+                          // summed over ledgerHistEvery years. Output only: no draws
+  ledgerHistEvery: 10,    // logLedgerHist: years per record; must be a multiple of recordEvery
 
   // --- database (the standard vendored client, src/db.js) ---
   db: {

@@ -24,6 +24,9 @@ var IMMIGRANT_POOL = null;   // [{g: alleles, fw, fh}], set by load.mjs when imm
 // the herd ledger's channels (logLedger, World.newLedger): flows into and out of a camp's herd, and the herder's spook events
 var LEDGER_FLOWS = ['cap', 'born', 'bornW', 'exIn', 'lostRun', 'lostNight', 'culled', 'died', 'exOut'];
 var LEDGER_EVENTS = ['spooked', 'caught', 'ranOff', 'rejoined', 'refetched'];
+// the ledger's R histograms (logLedgerHist, 2026-11-28): every flow and event above, the goats walking with the herder at
+// midday (walk, goat-days) and the herd at year end (stock, goat-years)
+var LEDGER_HIST_KEYS = ['walk', 'stock'].concat(LEDGER_EVENTS, LEDGER_FLOWS);
 
 var World = class World {
   constructor() {
@@ -225,6 +228,7 @@ var World = class World {
 
   // Spooking and straying rise with the number of goats a herder must watch (labour limits herd size).
   herdLoad(camp) {
+    if (this.loadSwitched && this.loadSwitched[camp]) return PARAMETERS.loadAfter;   // loadSwitchHerd (2026-11-28)
     const n = PARAMETERS.economy ? this.camps[camp].keepN : this.herdN[camp];
     return Math.max(PARAMETERS.minLoad, this.herdCount[camp] / (PARAMETERS.herdPerHerder * Math.max(1, n)));
   }
@@ -232,6 +236,10 @@ var World = class World {
   dawn() {
     const P = PARAMETERS, W = this.W, H = this.H, managing = this.managing();
     this.buildIndex(true);                                       // heats today, herd counts
+    if (P.loadSwitchHerd > 0) {                                  // loadSwitchHerd: a camp switches once, for good, at dawn
+      if (!this.loadSwitched) { this.loadSwitched = new Uint8Array(P.camps); this.loadSwitchYear = new Array(P.camps).fill(null); }
+      for (let c = 0; c < P.camps; c++) if (!this.loadSwitched[c] && this.herdCount[c] >= P.loadSwitchHerd) { this.loadSwitched[c] = 1; this.loadSwitchYear[c] = this.year; }
+    }
     // roles: each camp's first human herds if the camp has a herd; others hunt or forage by fixed shares
     this.herders.fill(null);
     if (!this.herdN) this.herdN = new Int32Array(P.camps);
@@ -474,7 +482,7 @@ var World = class World {
     for (const g of this.goats) { if (g.dead) continue; g.step(this, 'day'); g.graze(this); }
     this.keepersRefetch();
     this.buildIndex(false);
-    if (s === PARAMETERS.daySteps >> 1) { this.sampleDensity(); this.sampleLoad(); if (this.ys.ledger) this.sampleLedger(); }   // midday samples (output only: no draws)
+    if (s === PARAMETERS.daySteps >> 1) { this.sampleDensity(); this.sampleLoad(); if (this.ys.ledger) this.sampleLedger(); if (PARAMETERS.logLedgerHist) this.sampleLedgerHist(); }   // midday samples (output only: no draws)
     this.humansHunt();
   }
 
@@ -523,13 +531,49 @@ var World = class World {
   }
 
   ledgerFlow(camp, k, g) {
+    if (camp >= 0 && PARAMETERS.logLedgerHist) this.lhAdd(k, g);
     const L = this.ys.ledger; if (!L || camp < 0) return;
     const e = L[camp].flow[k][g.gsc >= 1 ? 1 : 0]; e[0]++; e[1] += g.tr[T_R];
   }
 
   ledgerEv(camp, k, g) {
+    if (camp >= 0 && PARAMETERS.logLedgerHist) this.lhAdd(k, g);
     const L = this.ys.ledger; if (!L || camp < 0) return;
     const e = L[camp].ev[k][g.gsc >= 1 ? 1 : 0], R = g.tr[T_R]; e[0]++; e[1] += R; e[2] += R * g.fearOfHumans;
+  }
+
+  // The ledger's R histograms (logLedgerHist, 2026-11-28; Chris wanted the run-offs' R distribution, not only its mean).
+  // Output only, no draws. Pooled over camps, by origin o (as the ledger). lh.h[k][o] = 20 counts, R bucket min(19, R*20);
+  // lh.s[k][o] = [n, summed R, summed fearOfHumans, summed R x fearOfHumans]. The accumulator outlives the year: the
+  // DataManager closes it with the year-end stock and writes it every ledgerHistEvery years (lhYearEnd).
+  newLedgerHist() {
+    const h = {}, s = {};
+    for (const k of LEDGER_HIST_KEYS) { h[k] = [0, 1].map(() => new Array(20).fill(0)); s[k] = [0, 1].map(() => [0, 0, 0, 0]); }
+    return { h, s, from: this.year };
+  }
+
+  lhAdd(k, g) {
+    const lh = this.lh || (this.lh = this.newLedgerHist()), o = g.gsc >= 1 ? 1 : 0, R = g.tr[T_R], f = g.fearOfHumans;
+    lh.h[k][o][Math.min(19, (R * 20) | 0)]++; const e = lh.s[k][o]; e[0]++; e[1] += R; e[2] += f; e[3] += R * f;
+  }
+
+  sampleLedgerHist() {
+    for (const g of this.goats) {
+      if (g.dead || g.herd < 0 || !this.herders[g.herd] || this.herdCount[g.herd] <= 0) continue;
+      if (g.walksWithHerder(this)) this.lhAdd('walk', g);
+    }
+  }
+
+  // at year end (DataManager, before the row is kept): add the herd as it stands; every ledgerHistEvery years return the
+  // record and start a new one, else null
+  lhYearEnd() {
+    for (const g of this.goats) if (!g.dead && g.herd >= 0) this.lhAdd('stock', g);
+    const every = Math.max(1, Math.round(PARAMETERS.ledgerHistEvery || 10));
+    if ((this.year + 1) % every !== 0) return null;
+    const lh = this.lh || this.newLedgerHist(), r4 = v => +v.toFixed(4);
+    const out = { years: [lh.from, this.year], h: lh.h, s: Object.fromEntries(Object.entries(lh.s).map(([k, v]) => [k, v.map(e => e.map(r4))])) };
+    this.lh = this.newLedgerHist(); this.lh.from = this.year + 1;
+    return out;
   }
 
   // exp022 (2026-11-27): the load a herd actually works at, without the ledger. Output only, no draws: at midday, each

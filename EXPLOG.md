@@ -9607,6 +9607,118 @@ HPH40 carry only the persistence reading.
 - HPH10, which the registration leaves out of the orderings, has an R gap of −0.659 (−0.680 to −0.622 per seed),
   against HPH20's −0.636 (−0.658 to −0.611).
 
+## exp024 — The R distributions through takeoff: the herd, the wild and each ledger channel at herdPerHerder 20 and 10 and at a fixed load of 0.5 (descriptive)
+**Pre-registered:** 2026-11-28. Chris: "the transition might be about when the herd closes around low R which starts the
+filter. i think we really need that histogram data. should we run it on 20 and 10?", then "go ahead with the histogram
+runs on 20, 10 and load05". Mongo animalDomestication.exp024_ledger-hist (mint); results/exp024_ledger-hist; job list
+tools/exp024.jsonl (24 runs, cpuslot --anywhere); code HEAD at queueing (named in the raw entry).
+
+**Why.** Chris's frame for the paper:
+1. A small herd, near the wild, which a low load lets form.
+2. A transition, not yet explained.
+3. A large herd, calmer than its captures, where a high load lets the filter move faster.
+
+exp020's ledger keeps a count and a summed R per channel, so only means exist. The steward drew those means on 2026-11-28
+(tools/prej_fig.py, exp020's runs; descriptive figures, not scored). By eye:
+- REF's herd R falls from about 0.82 to 0.4-0.55 before J, while the herd is 30-100 goats at a load of about 0.8-1.7.
+  The wild's R falls more slowly, from about 0.85 to about 0.70.
+- Goats lost on the run sit slightly above the herd mean before J, and well above it after.
+- At J the wild's R dips, then recovers to about 0.72-0.75.
+- In LOAD05, herd and wild move together throughout, with no visible separation between channels.
+
+Chris's reading is that in stage 1 herd and wild are one coupled population, and the transition is the herd closing
+around low R, which starts the filter. Testing it needs each channel's R distribution, not its mean: whether the goats
+lost on the run are a tail of the herd or the whole herd shifted, and when the herd's distribution leaves the wild's.
+
+**The histograms** (src 3179cf3; logLedgerHist=1, default 0; output only, no random draws):
+- Every ledger channel gets an R histogram: 20 buckets over R 0-1, split captured itself / herd-born, pooled over the
+  three camps, summed over ledgerHistEvery = 10 years per record (years[].ledgerHist).
+- The channels are the ledger's flows (cap, born, bornW, exIn, lostRun, lostNight, culled, died, exOut) and events
+  (spooked, caught, ranOff, rejoined, refetched), plus two samples:
+  - walk: the goats walking with the herder at midday, in goat-days;
+  - stock: the herd at each year end, in goat-years.
+- Each also gets [n, summed R, summed fearOfHumans, summed R × fearOfHumans].
+- The wild's R distribution is hist − histHerd, at histPeriod.
+
+**Checks** (tools/ledgerhist_check.py): records follow on, each 10 years; each histogram's buckets sum to its n; summed R
+lies inside the buckets' bounds. With annual rows, each channel's counts over a record equal the year rows' own counters.
+With the per-camp ledger also on, counts and summed R equal the ledger's. Probe results:
+On three 470-year probes at 3179cf3, seed 1 (results/_scratch, scratch experiments exp057, exp059 and exp063; outputs in
+results/exp024_ledger-hist/checks/):
+- **Switches off** (LHoff470, herdPerHerder 20) against exp022's HPH20 s1: 156 records (years 2-467), 86 shared keys,
+  0 differ; hist and histHerd 31 rows, 0 differ. The new code leaves runs as they were.
+- **Ledger and histograms on** (LHon470):
+  - against exp022's HPH20 s1: 156 records, 86 shared keys, 0 differ;
+  - against exp020's REF s1 (annual): 470 records, 73 shared keys, 0 differ; hist and histHerd 94 rows, 0 differ;
+  - ledgerhist_check PASS: 47 records, 1504 channel-origin histograms, worst summed-R gap against the ledger 0.0005;
+  - ledger_check PASS.
+- **Bad cases on LHon470**, each must fail, and each does:
+  - count (2);
+  - bucket (3): a whole histogram is moved, since one goat moved can sit inside the bounds' slack;
+  - ledger (4);
+  - sumr (5).
+  The first version of the bucket case moved one goat, and it passed. It was replaced before this registration.
+- **Rows every 2nd year** (LHk2_470: herdPerHerder 10, recordEvery 2, histPeriod 10, the HPH10 path):
+  - against exp022's HPH10 s1: 78 records, 81 shared keys, 0 differ; hist and histHerd 15 rows, 0 differ;
+  - ledgerhist_check PASS: 47 records, continuous, with 235 rows.
+- **Packets:** LHk2_470 is 1.1 MB for 470 years. LHoff470 is 3.0 MB with annual rows and the five diagnostics on.
+
+**Arms** (seeds 1-8; logLedger 0, since the per-camp ledger at annual rows would pass Mongo's 16 MB in a 3000-year run;
+logLedgerHist 1; and, as exp020, five diagnostics off to keep packets small, output only: logHerdDeathHalf, logSizeByAge,
+logCohortBirth, logCohortBreed, logFirstKidStats; job list tools/exp024.jsonl):
+- **HPH20:** exp022's HPH20 arguments (REF), 1600 years. k = 1, so every year row is kept, and histPeriod is 5.
+- **HPH10:** the same with herdPerHerder 10, 3000 years. In exp022, HPH10's J is 1092-2766, so 3000 years covers J + 200
+  in every seed. k = 2: rows every 2nd year, histPeriod 10. The histogram records are complete regardless, since they
+  sum every year.
+- **LOAD05:** exp020's LOAD05 arguments (herdPerHerder 1e9, minLoad 0.5), 1600 years.
+
+**Identity:** each run against the same arm and seed already run, over their shared years (tools/cmp_years.py --by-year,
+with hist and histHerd):
+- HPH20 and HPH10 against exp022's;
+- LOAD05 against exp020's.
+
+A run that differs is reported, and this batch's run is the one read. ledgerhist_check must PASS on all 24.
+
+**Phases** (as exp020): J is jump_tab's establishment year (herd >= 100, 100-year mean, from 500, held 400 years).
+- A = 401 to J;
+- B = J+1 to J+100;
+- C = J+101 to the end.
+
+LOAD05's J is often at the floor, 501 (exp020), which is reported.
+
+**Measures** (descriptive; the analysis session builds a committed tool and checks it before any output is read):
+1. Per seed, figures by record:
+   - the stock's R distribution, with the wild's;
+   - each channel's distribution, by origin.
+2. Per seed and phase, each channel's pooled R distribution and mean, by origin.
+3. Each pair below compared per record and per phase, by the difference in means and by the overlap (the summed minimum
+   of the two normalised histograms; 1 = the same, 0 = disjoint):
+   - spooked vs walk;
+   - ranOff vs spooked;
+   - rejoined vs ranOff;
+   - refetched vs ranOff;
+   - lostRun vs refetched;
+   - cap vs stock;
+   - born vs stock.
+4. Herd and wild, per record:
+   - the overlap of the stock's and the wild's R distributions;
+   - the difference in their means;
+   - the captured share of the stock;
+   - captures per year.
+5. Descriptive readings of Chris's frame, per seed, against J:
+   - the first record from which the herd-wild overlap stays below 0.5 for 3 records;
+   - the first from which lostRun vs refetched has a mean difference above 0.02 for 3 records.
+
+No predictions are registered. The figures and readings are reported as descriptive, and any test of the frame is
+registered afterwards.
+
+**Disclosure:**
+- Before this registration, the steward and Chris saw:
+  - exp020's mean-R figures above, for REF and LOAD05, all seeds;
+  - exp022's gene heat maps for HPH10 and HPH20 (pooled), and for HPH10 seeds 1-3, through 4000 years.
+- A 4-seed scratch smoke test (Chris: load 0.5 until a camp's herd first reaches 100, then 5; tools/smoke_loadswitch.jsonl)
+  runs alongside at 3179cf3. It is not part of this batch.
+
 ## [RETROSPECTIVE 2026-10-25] Trials before this ledger existed (not pre-registered)
 
 Backfilled from `results/*/batch.log` launch times matched to the git history, the settings files, and
