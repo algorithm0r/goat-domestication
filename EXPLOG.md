@@ -9884,6 +9884,37 @@ All 24 runs are complete: cpuslot batch 1795895741401223900, job list tools/exp0
 - Seen alongside, and not part of this batch: the scratch smoke test (tools/smoke_loadswitch.jsonl, an unrelated arm).
   The steward and Chris have seen its figure.
 
+## exp024 results (raw), note 2026-11-28 (the reviewer's ae40a6a; corrections, no result changes)
+**1. What identity confirms.** The entry says "Identity below confirms the code". That claims too much.
+- Identity covers the shared year keys and the hist and histHerd rows, so it confirms the dynamics: every run
+  reproduces its earlier run year by year.
+- The ledgerHist records exist only in this batch, so identity does not reach them. Their standing rests on two things:
+  - src being unchanged since 3179cf3 (the diff and the mtimes above);
+  - ledgerhist_check, which checks the counts but not summed R in this batch (check 5 needs the per-camp ledger).
+
+**2. The files not copied back.** Each of the 7 mint logs has one "NOT copied" line. The files named are:
+- other mint runs' exp024 JSONs, which their own jobs copied back: HPH20 s3 and s5, HPH10 s3, LOAD05 s3, s5 and s7;
+- the smoke test's two scratch files: results/_scratch/exp058_probe/SW05to5_seed1.json and exp060_probe/SW05to5_seed2.json.
+
+No line names its own run (cpuslot-logs/1795895741401223900-00006, -07, -08, -12, -14, -20, -22). The entry's "the
+smoke test's scratch files, among others" had the proportion backwards.
+
+**3. raw_batch's bad case.** `--bad dirty` was run and exits 1. Since the real stamps already fail the stamp check, it
+shows nothing here beyond the exit path.
+
+**4. Disclosure, added.** The reviewer read raw_batch.txt lines 3-22 and so has seen the final goat counts of those runs
+(ae40a6a). Apart from that, the entry's disclosure stands: neither the steward nor the reviewer has read any herd, R or
+J from exp024.
+
+**5. The stamp check in lhist_tab** (ae40a6a point 3) is analysis's to change. The reviewer asks that it accept exactly
+this batch:
+- commits 33100f0 or 1ae0a57 only;
+- dirty only for s4-8 at 1ae0a57;
+- the tool runs `git diff --quiet 3179cf3 <commit> -- src tools/runyears.mjs` itself;
+- two bad cases: a dirty stamp on s3, and a stamp at a commit with a src change.
+
+The reviewer checks it before any scoring.
+
 ## [RETROSPECTIVE 2026-10-25] Trials before this ledger existed (not pre-registered)
 
 Backfilled from `results/*/batch.log` launch times matched to the git history, the settings files, and

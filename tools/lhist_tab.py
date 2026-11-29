@@ -1,6 +1,6 @@
 # lhist_tab.py: exp024's tool over the ledger's R histograms (analysis session, 2026-11-28; EXPLOG "exp024" 06a5c09 as
 # amended by "exp024 amendment" e88b38e, which governs; settled by the reviewer in 353b29b). Descriptive: no predictions.
-#   python tools/lhist_tab.py DIR [--checks] [--bad params|hist|rec] [--nofig] [--ref022 DIR] [--ref020 DIR]
+#   python tools/lhist_tab.py DIR [--checks] [--bad params|hist|rec|stamp] [--nofig] [--ref022 DIR] [--ref020 DIR]
 #   python tools/lhist_tab.py probe FILE ARM [--testJ N] [--nofig] [--bad hist|rec]   (the data checks and the code path on
 #       a probe, writing beside it in lhist_probe/; its output is not a reading)
 #   python tools/lhist_tab.py selftest [--bad sign|floor|overlap|phase|rate|pool|origin|noj|jrec|all|capshare|capfloor|capyr|reporigin]
@@ -68,7 +68,8 @@
 # Checks (the tool stops on any; --checks prints them and stops):
 #  - each run's parameters equal its job in tools/exp024.jsonl (every key=value), with logLedgerHist 1, logLedger off,
 #    ledgerHistEvery 10, and recordEvery / histPeriod as runyears thins them (1 / 5 at 1600 years, 2 / 10 at 3200); every
-#    stamp has one commit, dirty false, its seed and run name; every run reaches its registered length;
+#    stamp carries its seed, run name, and the commit and dirty flag the raw entry records for that seed (STAMPS); every
+#    run reaches its registered length;
 #  - year rows every recordEvery years to the last index; hist rows every histPeriod years;
 #  - records: the first is 9-9, then each 10 years and following on, the last ending at the last index; in each, every
 #    histogram's counts sum to its n;
@@ -90,6 +91,12 @@ PAIRS = [("spooked", "walk"), ("ranOff", "spooked"), ("rejoined", "ranOff"), ("r
 POOLED = [("cap", "stock"), ("born", "stock")]   # Measure 3 reads these with both origins pooled (review point 2)
 RATES = [("ranOff", "walk", 1000), ("lostRun", "walk", 1000), ("lostRun", "ranOff", 1), ("refetched", "ranOff", 1)]
 ARMS = {"HPH20": 1600, "HPH10": 3200, "LOAD05": 1600}
+# The batch's stamps, by seed, as the raw entry records them (EXPLOG "exp024 results (raw)", 800a0a5): s1-2 at 33100f0,
+# s3 at 1ae0a57, s4-8 at 1ae0a57 dirty (tracked files outside src and runyears modified in the shared checkout).
+# `git diff --stat 3179cf3 1ae0a57 -- src tools/runyears.mjs load.mjs` is empty, and identity against exp022 / exp020 gives
+# 0 differ in all 24, so the code is the prereg's. A run whose stamp is not its seed's entry here stops the tool.
+STAMPS = {1: ("v0.1.0-436-g33100f0", False), 2: ("v0.1.0-436-g33100f0", False), 3: ("v0.1.0-437-g1ae0a57", False),
+          **{s: ("v0.1.0-437-g1ae0a57-dirty", True) for s in range(4, 9)}}
 FLOOR = 20
 NB = 20
 EVERY = 10
@@ -291,8 +298,11 @@ def check_run(d, arm, s, job, stamp, bad=None, probe=False):
             if P.get(x) != v: die(f"{name}: {x} = {P.get(x)}, need {v}")
         if P.get("logLedger"): die(f"{name}: logLedger {P.get('logLedger')}, need off")
         i = P.get("id") or {}
-        if i.get("dirty") is not False or i.get("seed") != s or i.get("run") != f"{arm}_seed{s}": die(f"{name}: stamp {i}")
-        stamp.add(i.get("commit"))
+        want_c, want_d = STAMPS[s]
+        if bad == "stamp" and arm == "LOAD05" and s == 2: want_c, want_d = STAMPS[4]
+        if i.get("commit") != want_c or i.get("dirty") is not want_d or i.get("seed") != s or i.get("run") != f"{arm}_seed{s}":
+            die(f"{name}: stamp {i.get('commit')} dirty {i.get('dirty')} seed {i.get('seed')} run {i.get('run')}; need {want_c} dirty {want_d}")
+        stamp.add((i.get("commit"), i.get("dirty")))
     if rows[-1]["year"] != years - 1: die(f"{name}: last year row {rows[-1]['year']}, need {years - 1}")
     yr = [r["year"] for r in rows]
     if yr != list(range(k - 1, years, k)): die(f"{name}: year rows are not every {k} years from {k - 1}")
@@ -528,8 +538,8 @@ def main():
             if "--nofig" not in a:
                 os.makedirs(figs, exist_ok=True); fig(d, recs, J, arm, s, os.path.join(figs, f"{arm}_s{s}"))
             del d
-    if len(stamp) != 1: die(f"stamps carry {len(stamp)} commits: {stamp}")
-    print(f"checks: 24 runs, one commit {stamp.pop()}, dirty false; all checks pass")
+    if stamp != set(STAMPS.values()): die(f"stamps {sorted(stamp)} != the raw entry's {sorted(set(STAMPS.values()))}")
+    print(f"checks: 24 runs; stamps by seed as the raw entry 800a0a5 records them ({', '.join(f'{c} dirty {d}' for c, d in sorted(stamp))}); all checks pass")
     if "--checks" in a: return
     print("\nJ (label; jump_tab herd >= 100, 100-year mean, after 500, held 400) from this batch's rows, beside exp022's and exp020's runs of the same arm and seed")
     for arm in ARMS:
