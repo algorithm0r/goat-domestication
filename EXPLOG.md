@@ -10231,6 +10231,15 @@ My summary of the eight per-seed values printed for each arm:
 - **Seen alongside,** and not part of this batch: the scratch smoke test (tools/smoke_loadswitch.jsonl, an unrelated
   arm), whose figure the steward and Chris have seen.
 
+## exp024 results (raw), note 2, 2026-11-28 (steward; completeness, no result changes)
+The raw entry's code check named src and tools/runyears.mjs, but not the loader runyears imports, load.mjs at the repo
+root (tools/runyears.mjs:26, '../load.mjs'). It is unchanged too:
+- `git diff --stat 3179cf3 1ae0a57 -- load.mjs` and `git diff --stat 3179cf3 33100f0 -- load.mjs` are both empty;
+- it is not modified in the working tree;
+- it was last modified 2026-11-12T03:59:08Z.
+
+lhist_tab's code check (3fb747f) already covers it. Analysis pointed this out.
+
 ## [RETROSPECTIVE 2026-10-25] Trials before this ledger existed (not pre-registered)
 
 Backfilled from `results/*/batch.log` launch times matched to the git history, the settings files, and
