@@ -9915,6 +9915,322 @@ this batch:
 
 The reviewer checks it before any scoring.
 
+## exp024 results (scored): the R distributions through takeoff (descriptive)
+Scored by the analysis session, 2026-11-28, as registered: 06a5c09, as amended by e88b38e, with the note 7bb32c7, the
+raw entry 800a0a5 and its note 6b62d33. Every number below is printed by a committed tool. Where a sentence compares
+printed values (a sign, which of two is larger, the smallest and largest of a list), the comparison is mine, and no
+derived number is computed. Nothing here is a test of Chris's frame. The amendment registers that any test runs on seeds
+9 onward, and is registered before they run (e88b38e point 1).
+
+**Command** (through cpuslot): `python tools/lhist_tab.py results/exp024_ledger-hist --ref022
+results/exp022_herd-per-herder --ref020 results/exp020_ledger-early`, at 3fb747f. It exited 0, with empty stderr.
+- Stdout is in results/exp024_ledger-hist/analysis/lhist_stdout.txt.
+- The tsvs are in the same folder: lhist_m2_channels, lhist_m3_phases, lhist_m3_records, lhist_m3b_rates and
+  lhist_m4_records.
+- The figures are in analysis/figs/, 48 PNGs, two per run.
+
+**How the tool reached 3fb747f** (notes/review/2026-11-28-lhist_tab.md):
+- 1ae0a57 was reviewed in 6cac1f0.
+  - Its points 1-3 were registered in 7bb32c7: which phase a record belongs to; cap and born against the stock pooled
+    over origins; a floor on the captured share.
+  - Its points 2-5 went into 7b8b1b8, which passed in d1fdfe2.
+- The stamp check was then changed twice, as the raw review ae40a6a point 3 asks:
+  - 161b525: each seed's stamp as 800a0a5 records it;
+  - 3fb747f: the tool runs `git diff --quiet 3179cf3 <commit> -- src tools/runyears.mjs load.mjs` itself, with bad
+    cases for a dirty stamp on s3 and a commit that differs in src.
+- 3fb747f passed in 9bb21dd.
+
+**Checks** (each stops the tool; the run above printed them all as passed):
+- **Selftest:** passes. All 14 of its bad cases fail:
+  - sign, floor, overlap, phase, rate, pool, origin;
+  - noj, jrec, all, capshare, capfloor, capyr, reporigin.
+- **Code:** "git diff 3179cf3 <commit> -- src tools/runyears.mjs load.mjs empty for 1ae0a57, 33100f0".
+- **Stamps:** "stamps by seed as the raw entry 800a0a5 records them (v0.1.0-436-g33100f0 dirty False, v0.1.0-437-g1ae0a57
+  dirty False, v0.1.0-437-g1ae0a57-dirty dirty True)".
+- **On all 24 runs:**
+  - the parameters equal each job's arguments in tools/exp024.jsonl, with logLedgerHist 1, logLedger off and
+    ledgerHistEvery 10;
+  - recordEvery and histPeriod are 1 / 5 at 1600 years, 2 / 10 at 3200;
+  - the year rows and hist rows are spaced as registered;
+  - the records start at 9-9, follow on in 10-year steps and end at the last index (160 records per run, HPH10 320);
+  - every histogram's counts sum to its n;
+  - in HPH20 and LOAD05, the stock's n equals herded summed over the record;
+  - histHerd ≤ hist in every bucket, and histHerd's count equals herded at each hist row;
+  - every record from label 401 lies in exactly one phase (120 records, HPH10 280).
+- **Bad cases on the batch** (with --checks; each exits 1 at its own check):
+  - params: "HPH10 s1: herdPerHerder = 10, job 20";
+  - stamp: LOAD05 s2;
+  - dirty3: HPH20 s3;
+  - srcdiff: "commit 3179cf3~1 ... is not empty";
+  - hist: "HPH20 s1 hist row year 4";
+  - rec: "LOAD05 s1: record [810, 819] after [790, 799]".
+- The raw entry's own checks (800a0a5, 6b62d33) are not repeated here:
+  - identity against exp022 (HPH20, HPH10) and exp020 (LOAD05), 0 differ in all 24, over the shared year keys and hist
+    rows;
+  - ledgerhist_check, PASS on all 24.
+  - As 6b62d33 says, identity confirms the dynamics. The ledgerHist records rest on src being unchanged and on
+    ledgerhist_check.
+
+**Reading rules** (as registered):
+- A histogram is read at n ≥ 20, else "not read". A difference or overlap is read only when both sides are.
+- A per-bucket rate is read where its denominator in that bucket is ≥ 20.
+- Each difference is the first named minus the second.
+- A record goes to the phase holding its label middle; a 5/5 record goes to the later phase (7bb32c7).
+- Medians are over the seeds read, printed as median (min to max; seeds read).
+- Throughout, "captured" is origin 0 (the goat was captured itself) and "herd-born" is origin 1.
+
+### J and the phases
+J is jump_tab's (herd ≥ 100, 100-year mean, after 500, held 400), from this batch's own rows. It is printed beside the
+same function on exp022's and exp020's runs of the arm and seed.
+
+| arm | J by seed, s1-s8 | exp022 | exp020 |
+|---|---|---|---|
+| HPH20 | 956, 849, 706, 716, 781, 587, 706, 662 | 957, 849, 705, 717, 783, 588, 705, 663 | 956, 849, 706, 716, 781, 587, 706, 662 |
+| HPH10 | 1578, 1668, 1102, 1250, 1364, 1300, 1092, 2766 | 1578, 1668, 1101, 1251, 1365, 1299, 1092, 2766 | - |
+| LOAD05 | 667, 531, 509, 501, 527, 501, 566, 525 | - | 667, 531, 509, 501, 527, 501, 566, 525 |
+
+**Against the earlier batches** (my comparison):
+- J equals exp020's in all 16 HPH20 and LOAD05 seeds.
+- It differs from exp022's by 1 or 2 years in 11 of the 16 HPH20 and HPH10 seeds; the largest is HPH20 s5, 781 against
+  783.
+- The rows behind each J (design facts):
+  - exp020's rows are annual, as are this batch's HPH20 and LOAD05 rows;
+  - exp022's rows are every 3rd year (its scored entry);
+  - this batch's HPH10 rows are every 2nd year.
+- Every seed has a J. HPH10 s8's J of 2766 lies within the 2800 that 3200 years can confirm.
+- LOAD05's J is left-censored, as exp020 says (EXPLOG 8297): it sits at the tool's floor of 501 in s4 and s6, so A holds
+  10 records in those seeds.
+
+**Records per phase** (printed):
+- **HPH20:** A 19-56, B 10, C 54-91.
+- **HPH10:** A 69-237, B 10, C 33-201.
+- **LOAD05:** A 10-27, B 10, C 83-100.
+
+### Measure 1: figures
+There are two PNGs per run in analysis/figs/:
+- {arm}_s{seed}_herdwild.png: herd (histHerd) and wild (hist − histHerd) R distribution by hist row;
+- {arm}_s{seed}_channels.png: each channel by record and origin.
+
+Each column is normalised, n < 20 is blank, and J is the red line. They are for viewing; this entry quotes no number
+from them.
+
+### Measure 2: each channel's mean R, per phase and origin
+**Not read** (my summary of the printed "not read" lines and the tsv's n column):
+- **caught, exIn and exOut** have n = 0 in every arm, phase, seed and origin (lhist_m2_channels.tsv: the largest n is 0).
+- **By construction:** cap herd-born, and born and bornW captured.
+
+Every other channel is read in all 8 seeds of every arm, phase and origin. In the table below, bornW is a kid of a wild
+sire, born into the herd (src/world.js:515).
+
+| arm | phase | stock, captured | stock, herd-born | cap, captured | bornW, herd-born | lostRun, captured | lostRun, herd-born |
+|---|---|---|---|---|---|---|---|
+| HPH20 | A | 0.6579 (0.5957 to 0.6759) | 0.5935 (0.5239 to 0.6382) | 0.6642 (0.6157 to 0.6786) | 0.7316 (0.6651 to 0.7790) | 0.6679 (0.6365 to 0.6815) | 0.6165 (0.5541 to 0.6477) |
+| HPH20 | B | 0.3238 (0.2717 to 0.4361) | 0.2675 (0.1862 to 0.3843) | 0.3921 (0.3737 to 0.4719) | 0.4958 (0.4783 to 0.5740) | 0.4470 (0.4188 to 0.4984) | 0.3024 (0.2507 to 0.4132) |
+| HPH20 | C | 0.2297 (0.2087 to 0.2453) | 0.0897 (0.0652 to 0.1156) | 0.4391 (0.3752 to 0.4847) | 0.5485 (0.4673 to 0.5967) | 0.6053 (0.5445 to 0.6439) | 0.2047 (0.1959 to 0.2277) |
+| HPH10 | A | 0.6814 (0.6304 to 0.7193) | 0.5450 (0.5081 to 0.6157) | 0.7034 (0.6425 to 0.7302) | 0.7818 (0.7397 to 0.8087) | 0.7140 (0.6557 to 0.7407) | 0.6167 (0.5621 to 0.6699) |
+| HPH10 | B | 0.1724 (0.1577 to 0.2442) | 0.1313 (0.1079 to 0.2040) | 0.3207 (0.2720 to 0.3678) | 0.4745 (0.4509 to 0.5186) | 0.4342 (0.3869 to 0.5213) | 0.1703 (0.1552 to 0.2399) |
+| HPH10 | C | 0.1223 (0.1084 to 0.1320) | 0.0534 (0.0491 to 0.0543) | 0.4332 (0.4066 to 0.4649) | 0.4982 (0.4837 to 0.5523) | 0.6410 (0.6278 to 0.6555) | 0.1136 (0.1039 to 0.1284) |
+| LOAD05 | A | 0.7700 (0.7325 to 0.7997) | 0.7475 (0.6803 to 0.7837) | 0.7747 (0.7522 to 0.8026) | 0.8118 (0.7868 to 0.8317) | 0.7836 (0.7545 to 0.8111) | 0.7599 (0.7088 to 0.7944) |
+| LOAD05 | B | 0.6875 (0.6234 to 0.7024) | 0.6800 (0.6005 to 0.7070) | 0.6882 (0.6227 to 0.7075) | 0.7036 (0.6210 to 0.7167) | 0.6951 (0.6245 to 0.7167) | 0.6948 (0.6307 to 0.7192) |
+| LOAD05 | C | 0.6013 (0.5794 to 0.6265) | 0.5759 (0.5399 to 0.6151) | 0.6065 (0.5858 to 0.6288) | 0.6307 (0.6145 to 0.6454) | 0.6234 (0.6063 to 0.6401) | 0.6009 (0.5725 to 0.6297) |
+
+(8 seeds read in every cell.) The other channels are in stdout and lhist_m2_channels.tsv.
+
+**My comparisons of these medians:**
+- In HPH20 and HPH10, the herd-born stock's mean falls by phase, from A to B to C:
+  - HPH20 0.5935, 0.2675, 0.0897;
+  - HPH10 0.5450, 0.1313, 0.0534.
+- In both arms, in every phase, cap stays above the captured stock and bornW above the herd-born stock.
+- In C, the captured lostRun is above the captured stock: HPH20 0.6053 against 0.2297, HPH10 0.6410 against 0.1223.
+- In LOAD05, every median in the table lies between 0.5759 (C, stock herd-born) and 0.8118 (A, bornW).
+
+### Measure 3: pairs
+**cap − stock and born − stock**, Measure 3's reading: both origins pooled on both sides (7bb32c7).
+
+| arm | phase | cap − stock, diff | overlap | born − stock, diff | overlap |
+|---|---|---|---|---|---|
+| HPH20 | A | +0.0518 (+0.0303 to +0.0831) | 0.855 (0.778 to 0.903) | −0.0146 (−0.0253 to −0.0085) | 0.950 (0.933 to 0.971) |
+| HPH20 | B | +0.1055 (+0.0700 to +0.1918) | 0.667 (0.535 to 0.755) | +0.0038 (−0.0007 to +0.0056) | 0.976 (0.966 to 0.980) |
+| HPH20 | C | +0.3434 (+0.2559 to +0.4161) | 0.375 (0.292 to 0.498) | +0.0026 (+0.0018 to +0.0055) | 0.981 (0.968 to 0.986) |
+| HPH10 | A | +0.0986 (+0.0808 to +0.1470) | 0.784 (0.727 to 0.824) | −0.0284 (−0.0492 to −0.0181) | 0.934 (0.901 to 0.958) |
+| HPH10 | B | +0.1669 (+0.1155 to +0.2378) | 0.627 (0.520 to 0.698) | +0.0036 (+0.0013 to +0.0059) | 0.966 (0.957 to 0.986) |
+| HPH10 | C | +0.3788 (+0.3515 to +0.4127) | 0.380 (0.327 to 0.418) | +0.0016 (+0.0011 to +0.0021) | 0.980 (0.971 to 0.983) |
+| LOAD05 | A | +0.0279 (+0.0157 to +0.0659) | 0.818 (0.721 to 0.904) | −0.0011 (−0.0060 to +0.0015) | 0.982 (0.963 to 0.992) |
+| LOAD05 | B | +0.0078 (−0.0039 to +0.0200) | 0.944 (0.893 to 0.972) | +0.0016 (−0.0001 to +0.0024) | 0.988 (0.982 to 0.990) |
+| LOAD05 | C | +0.0284 (+0.0126 to +0.0453) | 0.863 (0.807 to 0.923) | +0.0016 (−0.0001 to +0.0025) | 0.992 (0.987 to 0.994) |
+
+(8 seeds read in every cell.) The per-origin rows of these two pairs are descriptive (7bb32c7), in stdout and the tsvs.
+
+**My comparisons:**
+- In HPH20 and HPH10, cap − stock grows from A to B to C, and its overlap falls (HPH20 0.855, 0.667, 0.375; HPH10 0.784,
+  0.627, 0.380).
+- born − stock overlaps 0.934 or more in every arm and phase.
+
+**The event pairs, herd-born** (diff, then overlap):
+
+| arm | phase | spooked − walk | ranOff − spooked | rejoined − ranOff | refetched − ranOff | lostRun − refetched |
+|---|---|---|---|---|---|---|
+| HPH20 | A | −0.0120 (−0.0303 to −0.0087) / 0.958 | +0.0000 / 0.998 | +0.0021 / 0.982 | −0.0072 / 0.978 | +0.0460 (+0.0252 to +0.0673) / 0.865 |
+| HPH20 | B | +0.0167 (+0.0064 to +0.0293) / 0.922 | −0.0001 / 0.999 | +0.0011 / 0.988 | −0.0030 / 0.987 | +0.0304 (+0.0151 to +0.0400) / 0.859 |
+| HPH20 | C | +0.0466 (+0.0392 to +0.0624) / 0.767 | −0.0000 / 0.999 | +0.0007 / 0.995 | −0.0032 / 0.989 | +0.0704 (+0.0438 to +0.1026) / 0.747 |
+| HPH10 | A | −0.0306 (−0.0650 to −0.0193) / 0.927 | +0.0002 / 0.999 | +0.0053 / 0.986 | −0.0174 / 0.965 | +0.1082 (+0.0784 to +0.1642) / 0.781 |
+| HPH10 | B | +0.0154 (+0.0125 to +0.0298) / 0.888 | −0.0001 / 0.999 | +0.0006 / 0.992 | −0.0011 / 0.992 | +0.0236 (+0.0158 to +0.0369) / 0.874 |
+| HPH10 | C | +0.0211 (+0.0194 to +0.0236) / 0.779 | −0.0000 / 1.000 | +0.0002 / 0.998 | −0.0010 / 0.996 | +0.0414 (+0.0360 to +0.0514) / 0.817 |
+| LOAD05 | A | +0.0071 (+0.0033 to +0.0139) / 0.961 | −0.0001 / 0.998 | +0.0010 / 0.980 | −0.0019 / 0.987 | +0.0066 (+0.0052 to +0.0170) / 0.949 |
+| LOAD05 | B | +0.0079 (+0.0039 to +0.0155) / 0.953 | −0.0000 / 0.998 | −0.0001 / 0.987 | −0.0018 / 0.989 | +0.0109 (+0.0034 to +0.0200) / 0.942 |
+| LOAD05 | C | +0.0132 (+0.0073 to +0.0238) / 0.939 | −0.0000 / 0.999 | +0.0003 / 0.994 | −0.0026 / 0.987 | +0.0152 (+0.0086 to +0.0225) / 0.927 |
+
+(8 seeds read in every cell. The ranges for the middle three columns are in stdout.) The captured rows are in stdout;
+for example, lostRun − refetched captured in C is HPH20 +0.1952 / 0.630 and HPH10 +0.2949 / 0.518.
+
+**My comparisons:**
+- **spooked − walk, herd-born:** in HPH20 and HPH10 it is negative in A in all 8 seeds, and positive in B and C in all 8. In
+  LOAD05 it is positive in every phase and seed.
+- **ranOff − spooked:** its median overlap is 0.998 or more, herd-born, in every arm and phase.
+- **lostRun − refetched:** positive in every arm and phase, all 8 seeds, herd-born. Its median overlap is the lowest of
+  the five pairs in every row of the table except HPH10 C, where spooked − walk's 0.779 is below its 0.817.
+
+**Measure 3 by phase is not exp020's A and T.** For HPH20 and LOAD05, the first five differences reproduce exp020's
+scored values in exp020's own phases. That reproduction is the next block. Measure 3's A runs 401..J, and exp020's A
+runs 401..J−100, so the two cover different years. HPH20's herd-born spooked − walk is −0.0120 in this A, and −0.0006 in
+the reproduction's A.
+
+### The reproduction of exp020's scored steps (the tool's addition)
+Herd-born, in exp020's phases (A 401..J−100, T, B, C; ledger_tab.phases), with records by the middle-year rule. Each cell
+gives this batch's median (min to max; seeds read), then the scored median from exp020's follow-up. They are quoted, not
+judged as a match or a miss (6cac1f0 point 5). A 10-year record moves whole across exp020's year-exact boundaries.
+
+| arm | phase | d1 spooked − walk | d2 ranOff − spooked | d3 rejoined − ranOff | d4 refetched − ranOff | d7 lostRun − refetched |
+|---|---|---|---|---|---|---|
+| HPH20 | A | −0.0006 (−0.0119 to +0.0063; 8) \| −0.0000 | +0.0000 (8) \| +0.0000 | +0.0011 (8) \| +0.0014 | −0.0036 (8) \| −0.0034 | +0.0175 (+0.0106 to +0.0264; 8) \| +0.0172 |
+| HPH20 | T | +0.0004 (−0.0080 to +0.0072; 8) \| +0.0013 | −0.0000 (8) \| +0.0000 | +0.0012 (8) \| +0.0011 | −0.0041 (8) \| −0.0039 | +0.0284 (+0.0149 to +0.0568; 8) \| +0.0273 |
+| HPH20 | B | +0.0167 (8) \| +0.0160 | −0.0001 (8) \| - | +0.0011 (8) \| - | −0.0030 (8) \| - | +0.0304 (8) \| +0.0307 |
+| HPH20 | C | +0.0466 (8) \| +0.0464 | −0.0000 (8) \| - | +0.0007 (8) \| - | −0.0032 (8) \| - | +0.0704 (8) \| +0.0698 |
+| LOAD05 | A | +0.0093 (5) \| - | −0.0002 (5) \| - | +0.0142 (1) \| - | −0.0015 (2) \| - | not read \| - |
+| LOAD05 | T | +0.0071 (8) \| +0.0071 | −0.0001 (8) \| - | +0.0009 (8) \| +0.0008 | −0.0019 (8) \| - | +0.0067 (8) \| +0.0070 |
+| LOAD05 | B | +0.0079 (8) \| +0.0078 | −0.0000 (8) \| - | −0.0001 (8) \| +0.0001 | −0.0018 (8) \| - | +0.0109 (8) \| +0.0105 |
+| LOAD05 | C | +0.0132 (8) \| - | −0.0000 (8) \| - | +0.0003 (8) \| - | −0.0026 (8) \| - | +0.0152 (8) \| - |
+
+- The full ranges are in stdout.
+- "-" on the scored side means exp020's follow-up scored no value there.
+- LOAD05's A in exp020's phases is short, since its J is 501-667. Few seeds read it there.
+
+### Measure 3b: per-bucket rates
+Each cell is the median over the seeds that read that bucket; the bracket gives how many. Bucket bk covers R k/20 to
+(k+1)/20. Below, I quote the lowest and highest buckets read by all 8 seeds of each row; the full rows are in stdout and
+lhist_m3b_rates.tsv.
+
+**lostRun / walk** (per 1000 walking goat-days):
+
+| arm | phase | captured | herd-born |
+|---|---|---|---|
+| HPH20 | A | b7 0.774 to b18 1.102 | b6 0.466 to b18 0.834 |
+| HPH20 | B | b4 0.431 to b16 8.597 | b3 0.202 to b13 2.127 |
+| HPH20 | C | b0 0.014 to b18 13.972 | b0 0.007 to b16 4.942 |
+| HPH10 | A | b4 0.462 to b19 1.214 | b3 0.275 to b19 1.275 |
+| HPH10 | B | b1 0.105 to b17 38.616 | b0 0.021 to b10 2.658 |
+| HPH10 | C | b0 0.021 to b17 30.839 | b0 0.015 to b14 3.591 |
+| LOAD05 | A | b12 0.384 to b18 0.657 | b11 0.197 to b18 0.604 |
+| LOAD05 | B | b10 0.238 to b17 0.603 | b10 0.182 to b17 0.489 |
+| LOAD05 | C | b8 0.168 to b17 0.637 | b7 0.096 to b17 0.466 |
+
+**lostRun / ranOff** (per goat that ran off):
+
+| arm | phase | captured | herd-born |
+|---|---|---|---|
+| HPH20 | A | b7 0.104 to b18 0.182 | b7 0.077 to b18 0.185 |
+| HPH20 | B | b4 0.053 to b15 0.217 | b3 0.036 to b12 0.138 |
+| HPH20 | C | b0 0.010 to b17 0.276 | b0 0.007 to b14 0.149 |
+| HPH10 | A | b4 0.053 to b18 0.216 | b4 0.042 to b18 0.187 |
+| HPH10 | B | b1 0.020 to b17 0.282 | b0 0.010 to b10 0.105 |
+| HPH10 | C | b0 0.008 to b17 0.300 | b0 0.007 to b10 0.096 |
+| LOAD05 | A | b13 0.138 to b17 0.246 | b12 0.140 to b17 0.181 |
+| LOAD05 | B | b11 0.156 to b15 0.170 | b11 0.118 to b16 0.162 |
+| LOAD05 | C | b8 0.105 to b16 0.168 | b7 0.076 to b16 0.169 |
+
+**ranOff / walk** (per 1000 walking goat-days), herd-born:
+
+| arm | phase | lowest bucket read by 8 | highest bucket read by 8 |
+|---|---|---|---|
+| HPH20 | A | b6 7.090 | b18 4.905 |
+| HPH20 | B | b3 5.888 | b13 14.717 |
+| HPH20 | C | b0 1.042 | b16 20.602 |
+| HPH10 | A | b3 7.934 | b19 6.475 |
+| HPH10 | B | b0 2.162 | b10 27.881 |
+| HPH10 | C | b0 2.058 | b14 33.402 |
+| LOAD05 | A | b11 1.989 | b18 3.244 |
+| LOAD05 | B | b10 1.810 | b17 3.052 |
+| LOAD05 | C | b7 1.258 | b17 2.955 |
+
+**My comparisons:**
+- **lostRun / walk:** in every arm, phase and origin, it is higher in the highest 8-seed bucket than in the lowest.
+- **lostRun / ranOff:** in every arm, phase and origin, it is higher in the highest 8-seed bucket than in the lowest.
+  The rows are not all monotone in between: for example, HPH20 C herd-born b11 0.107, then b12 0.097.
+- **refetched / ranOff:** in every arm, phase and origin, it is lower in the highest 8-seed bucket than in the lowest
+  (stdout). For example, HPH20 A herd-born goes from b7 0.615 to b18 0.504, and LOAD05 B captured from b11 0.562 to
+  b15 0.529.
+- **ranOff / walk:** in A of HPH20 and HPH10, it is lower in the top 8-seed bucket than in the bottom, herd-born (the
+  table). The captured goats are the same: HPH20 b7 7.171 to b18 5.168, and HPH10 b4 8.587 to b19 5.840. Herd-born, in
+  B and C of both arms and in every phase of LOAD05, it is higher at the top.
+- **The amendment's question** was whether the lost come from the top buckets at a higher rate (a tail), or at the same
+  rate in every bucket (the whole herd shifted). No rule was registered for what counts as flat or rising, so this entry
+  gives no reading of tail or shift.
+  - Each row's end buckets are quoted above, and the gap between them differs by row. For example, lostRun / walk
+    herd-born runs from b6 0.466 to b18 0.834 in HPH20 A, and from b0 0.021 to b10 2.658 in HPH10 B.
+  - The question is left to a test on seeds 9 onward, registered before they run (e88b38e point 1).
+
+### Measure 4: herd and wild per record
+Herd is histHerd, and wild is hist − histHerd, on the same hist rows (2 per record at histPeriod 5, 1 at 10). The
+herd − wild means are bucket-midpoint means, since hist keeps no summed R. They are not comparable with the channels'
+summed-R means in Measures 2 and 3. The per-record values are in lhist_m4_records.tsv.
+
+Below is the tool's summary, which the registration does not ask for: per seed, the median over the phase's read
+records, then the median (min to max; 8 seeds).
+
+| arm | phase | herd-wild overlap | herd − wild mean R (midpoints) | captured share of stock | captures per year |
+|---|---|---|---|---|---|
+| HPH20 | A | 0.524 (0.349 to 0.581) | −0.0950 (−0.1809 to −0.0788) | 0.250 (0.223 to 0.272) | 9.25 (6.50 to 12.90) |
+| HPH20 | B | 0.198 (0.072 to 0.299) | −0.3298 (−0.4896 to −0.2083) | 0.105 (0.057 to 0.189) | 21.27 (13.10 to 28.45) |
+| HPH20 | C | 0.028 (0.021 to 0.038) | −0.6312 (−0.6651 to −0.6167) | 0.026 (0.020 to 0.032) | 7.50 (6.00 to 8.95) |
+| HPH10 | A | 0.526 (0.417 to 0.588) | −0.0952 (−0.1286 to −0.0679) | 0.346 (0.330 to 0.375) | 6.35 (4.50 to 8.00) |
+| HPH10 | B | 0.064 (0.039 to 0.152) | −0.5682 (−0.6049 to −0.4324) | 0.071 (0.054 to 0.130) | 14.33 (11.35 to 21.85) |
+| HPH10 | C | 0.018 (0.016 to 0.021) | −0.6688 (−0.6810 to −0.6500) | 0.020 (0.019 to 0.023) | 7.35 (6.90 to 7.70) |
+| LOAD05 | A | 0.737 (0.563 to 0.834) | −0.0421 (−0.0881 to −0.0179) | 0.217 (0.109 to 0.755) | 5.05 (3.40 to 8.20) |
+| LOAD05 | B | 0.819 (0.624 to 0.919) | −0.0240 (−0.0783 to −0.0056) | 0.091 (0.084 to 0.094) | 11.12 (10.10 to 12.00) |
+| LOAD05 | C | 0.647 (0.578 to 0.771) | −0.0720 (−0.1032 to −0.0354) | 0.089 (0.085 to 0.096) | 11.75 (11.00 to 12.40) |
+
+**My comparisons:**
+- In HPH20 and HPH10, the herd-wild overlap falls by phase, from A to B to C. In LOAD05 it is 0.647 or more in every
+  phase.
+- The herd − wild mean is negative in every arm and phase.
+- LOAD05's captured share in A spans 0.109 to 0.755 across seeds.
+
+### The record holding J (printed per seed)
+My summary of the eight per-seed values printed for each arm:
+
+| arm | herd-wild overlap | herd − wild mean R (midpoints) | cap − stock (pooled) | lostRun − refetched (herd-born) |
+|---|---|---|---|---|
+| HPH20 | 0.180 (s6) to 0.342 (s7) | −0.3471 (s8) to −0.1874 (s3) | +0.0469 (s7) to +0.1223 (s8) | +0.0020 (s3) to +0.0323 (s2) |
+| HPH10 | 0.086 (s6) to 0.178 (s7) | −0.5072 (s1) to −0.3756 (s7) | +0.0593 (s7) to +0.1634 (s6) | +0.0082 (s8) to +0.0296 (s3) |
+| LOAD05 | 0.640 (s7) to 0.942 (s1) | −0.0693 (s7) to −0.0059 (s1) | −0.0105 (s4) to +0.0139 (s8) | −0.0014 (s8) to +0.0097 (s5) |
+
+- The J record falls in A in 6 HPH20 seeds, 5 HPH10 and 4 LOAD05 (printed per seed). The rest fall in B.
+- Each line in stdout also gives the other pairs, the captured share and captures per year.
+
+### Disclosure
+- **Before the tool passed,** analysis read no exp024 output: only the probes' and the batch's check lines and exit
+  codes (the notes in the shared folder, analysis-exp024-tool.md). After the pass (9bb21dd), analysis read the scored
+  output, the stdout and the tsvs, to write this entry.
+- **The reviewer** has read the scored output since the tool passed, for the review of this entry (6923da2).
+- **The steward** read raw_batch.txt's log lines: each run's final goat count (626-913) and extinct (false in all 24),
+  and nothing else from these runs (800a0a5).
+- **Before that, the reviewer** read raw_batch.txt lines 3-22, and so saw the final goat counts of those 20 runs. Apart from that, the
+  reviewer read no herd, R or J from exp024 (ae40a6a; 6b62d33 point 4).
+- **Seen before registration** (06a5c09): exp020's mean-R figures for REF and LOAD05, and exp022's gene heat maps, by the
+  steward and Chris.
+- **Seen alongside,** and not part of this batch: the scratch smoke test (tools/smoke_loadswitch.jsonl, an unrelated
+  arm), whose figure the steward and Chris have seen.
+
 ## [RETROSPECTIVE 2026-10-25] Trials before this ledger existed (not pre-registered)
 
 Backfilled from `results/*/batch.log` launch times matched to the git history, the settings files, and

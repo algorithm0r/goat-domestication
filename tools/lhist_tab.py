@@ -1,6 +1,6 @@
 # lhist_tab.py: exp024's tool over the ledger's R histograms (analysis session, 2026-11-28; EXPLOG "exp024" 06a5c09 as
 # amended by "exp024 amendment" e88b38e, which governs; settled by the reviewer in 353b29b). Descriptive: no predictions.
-#   python tools/lhist_tab.py DIR [--checks] [--bad params|hist|rec|stamp] [--nofig] [--ref022 DIR] [--ref020 DIR]
+#   python tools/lhist_tab.py DIR [--checks] [--bad params|hist|rec|stamp|dirty3|srcdiff] [--nofig] [--ref022 DIR] [--ref020 DIR]
 #   python tools/lhist_tab.py probe FILE ARM [--testJ N] [--nofig] [--bad hist|rec]   (the data checks and the code path on
 #       a probe, writing beside it in lhist_probe/; its output is not a reading)
 #   python tools/lhist_tab.py selftest [--bad sign|floor|overlap|phase|rate|pool|origin|noj|jrec|all|capshare|capfloor|capyr|reporigin]
@@ -91,12 +91,28 @@ PAIRS = [("spooked", "walk"), ("ranOff", "spooked"), ("rejoined", "ranOff"), ("r
 POOLED = [("cap", "stock"), ("born", "stock")]   # Measure 3 reads these with both origins pooled (review point 2)
 RATES = [("ranOff", "walk", 1000), ("lostRun", "walk", 1000), ("lostRun", "ranOff", 1), ("refetched", "ranOff", 1)]
 ARMS = {"HPH20": 1600, "HPH10": 3200, "LOAD05": 1600}
-# The batch's stamps, by seed, as the raw entry records them (EXPLOG "exp024 results (raw)", 800a0a5): s1-2 at 33100f0,
-# s3 at 1ae0a57, s4-8 at 1ae0a57 dirty (tracked files outside src and runyears modified in the shared checkout).
-# `git diff --stat 3179cf3 1ae0a57 -- src tools/runyears.mjs load.mjs` is empty, and identity against exp022 / exp020 gives
-# 0 differ in all 24, so the code is the prereg's. A run whose stamp is not its seed's entry here stops the tool.
+# The batch's stamps, by seed, as the raw entry records them (EXPLOG "exp024 results (raw)", 800a0a5, and its note
+# 6b62d33), accepted as the reviewer's notes/review/2026-11-28-exp024-raw.md (ae40a6a) point 3 asks: s1-2 at 33100f0, s3 at
+# 1ae0a57, s4-8 at 1ae0a57 dirty (tracked files outside src and runyears modified in the shared checkout). This accepts
+# exactly this batch: a run whose commit or dirty flag is not its seed's entry stops the tool, so only 33100f0 and 1ae0a57
+# pass, and dirty only on s4-8. For each commit the tool runs `git diff --quiet 3179cf3 <commit> -- src tools/runyears.mjs
+# load.mjs` and stops unless it exits 0 (the code the prereg registered). --bad dirty3 marks HPH20 s3's stamp dirty;
+# --bad srcdiff adds 3179cf3's parent, which differs in src, to the commits checked; --bad stamp gives LOAD05 s2 s4's entry.
 STAMPS = {1: ("v0.1.0-436-g33100f0", False), 2: ("v0.1.0-436-g33100f0", False), 3: ("v0.1.0-437-g1ae0a57", False),
           **{s: ("v0.1.0-437-g1ae0a57-dirty", True) for s in range(4, 9)}}
+CODE_AT = "3179cf3"; CODE_PATHS = ["src", "tools/runyears.mjs", "load.mjs"]
+def stamp_hash(c):
+    m = re.search(r"-g([0-9a-f]{7,40})(-dirty)?$", c or "")
+    return m.group(1) if m else None
+def code_same(h):
+    r = subprocess.run(["git", "diff", "--quiet", CODE_AT, h, "--"] + CODE_PATHS, cwd=os.path.dirname(HERE))
+    return r.returncode == 0
+def check_code(bad=None):
+    hs = sorted({stamp_hash(c) for c, _ in STAMPS.values()})
+    if bad == "srcdiff": hs.append(CODE_AT + "~1")
+    for h in hs:
+        if h is None or not code_same(h): die(f"commit {h}: git diff {CODE_AT} {h} -- {' '.join(CODE_PATHS)} is not empty")
+    return hs
 FLOOR = 20
 NB = 20
 EVERY = 10
@@ -300,6 +316,7 @@ def check_run(d, arm, s, job, stamp, bad=None, probe=False):
         i = P.get("id") or {}
         want_c, want_d = STAMPS[s]
         if bad == "stamp" and arm == "LOAD05" and s == 2: want_c, want_d = STAMPS[4]
+        if bad == "dirty3" and arm == "HPH20" and s == 3: i = dict(i, commit=i.get("commit", "") + "-dirty", dirty=True)
         if i.get("commit") != want_c or i.get("dirty") is not want_d or i.get("seed") != s or i.get("run") != f"{arm}_seed{s}":
             die(f"{name}: stamp {i.get('commit')} dirty {i.get('dirty')} seed {i.get('seed')} run {i.get('run')}; need {want_c} dirty {want_d}")
         stamp.add((i.get("commit"), i.get("dirty")))
@@ -515,6 +532,8 @@ def main():
     D = a[0]; out = os.path.join(D, "analysis"); figs = os.path.join(out, "figs")
     ref022 = a[a.index("--ref022") + 1] if "--ref022" in a else None
     ref020 = a[a.index("--ref020") + 1] if "--ref020" in a else None
+    hs = check_code(bad)
+    print(f"code: git diff {CODE_AT} <commit> -- {' '.join(CODE_PATHS)} empty for {', '.join(hs)}")
     JB = jobs(); stamp = set(); res = {}; Js = {}
     files = {}
     for f in glob.glob(os.path.join(D, "*.json")):
