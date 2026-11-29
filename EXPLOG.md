@@ -9810,6 +9810,80 @@ stock's n ≥ 20; below that it is "not read". Captures per year is a count of e
 - The raw checks have not been run.
 - The amendment's other rules stand.
 
+## exp024 results (raw)
+All 24 runs are complete: cpuslot batch 1795895741401223900, job list tools/exp024.jsonl.
+- Every run exited 0. No log has an error, exception or warning apart from the db client's packet-size advisory (over
+  its 4 MB suggestion), which every run carries and which does not stop the save.
+- No packet carries storeError. Every packet is complete: true, extinct: false.
+- Output: `python tools/raw_batch.py results/exp024_ledger-hist 1795895741401223900 tools/exp024.jsonl ref=HPH20`,
+  through cpuslot, written to results/exp024_ledger-hist/checks/raw_batch.txt.
+
+**Rows and length:**
+- HPH20 and LOAD05: 1600 rows, years 0-1599, annual (k 1), 160 ledgerHist records each.
+- HPH10: 1600 rows, years 1-3199, every 2nd year (k 2), 320 ledgerHist records each. Its log line says "1600 years",
+  which is the row count. The rows run to year 3199, so J up to 2800 can be confirmed, as the amendment requires.
+
+**Hosts, times and size:**
+- Hosts: 17 runs on the desktop, 7 on mint (HPH20 s3 and s5, HPH10 s3 and s8, LOAD05 s3, s5 and s7). Each mint log
+  also has one "NOT copied" line, for sibling files that had changed on the desktop (the smoke test's scratch files,
+  among others). Each run's own JSON was copied back and is complete.
+- Run times are 2730-9821 s.
+- Packets are 7.4-8.8 MB of BSON (the db client's measure in each log). The JSON copies are 5,162,606-5,835,762 bytes
+  on disk.
+
+**Parameters** (against HPH20 of the same seed, id left out):
+- HPH10 differs only in herdPerHerder (10), recordEvery (2), histPeriod (10) and reportingPeriod (720). The last three
+  are runyears' thinning for 3200 years.
+- LOAD05 differs only in herdPerHerder (1e9) and minLoad (0.5).
+
+**Commit and the dirty stamps.** raw_batch exits 1 on its stamp check, and the reason is recorded here.
+- The stamps carry three commits:
+  - s1-2 of every arm: v0.1.0-436-g33100f0;
+  - s3: v0.1.0-437-g1ae0a57;
+  - s4-8, 15 runs: v0.1.0-437-g1ae0a57-dirty, dirty true.
+- The stamp is `git describe --dirty` (src/db.js:270), so any modified tracked file in the shared checkout marks a run
+  dirty.
+- The code is the prereg's:
+  - `git diff --stat 3179cf3 1ae0a57 -- src tools/runyears.mjs` is empty. The commits between them touched EXPLOG,
+    notes/review, tools/lhist_tab.py and job lists only.
+  - src/ was last modified at 2026-11-28T19:23:07Z (datamanager.js, params.js, world.js, the 3179cf3 edits). That is
+    before the first run started (20:05Z).
+  - tools/runyears.mjs was last modified 2026-11-19.
+  - No src file is modified now.
+- The modified tracked files were outside src and runyears. One was the steward's uncommitted edit to tools/prej_fig.py
+  (committed later as 9f7f50b). Edits by other sessions in progress can't be ruled out.
+- Identity below confirms the code: every run reproduces its earlier run year by year.
+
+**Identity** (registered; tools/cmp_years.py --by-year; output in results/exp024_ledger-hist/checks/identity.txt):
+- HPH20 s1-8 against exp022's HPH20 s1-8: 533 shared records each (years 2-1598), 81 shared keys, 0 differ. hist and
+  histHerd: 106 rows each (years 14-1589), 12 traits, 0 differ.
+- HPH10 s1-8 against exp022's HPH10 s1-8: 533 shared records each (years 5-3197, every 6th year), 81 shared keys,
+  0 differ. hist and histHerd: 106 rows each (years 29-3179), 0 differ.
+- LOAD05 s1-8 against exp020's LOAD05 s1-8: 1600 records each (years 0-1599), 72 shared keys, 0 differ. hist and
+  histHerd: 320 rows each (years 4-1599), 0 differ.
+- Keys present in only one side of each pair:
+  - exp022 has the five diagnostics this batch turns off.
+  - Against exp020, this batch has the later counters (loadDays, loadHerd, loadMean, the capture counters, tetheredDays),
+    and exp020 has the per-camp ledger.
+- No run differs, so every run in this batch is read.
+
+**ledgerhist_check** (results/exp024_ledger-hist/checks/ledgerhist_check_batch.txt): PASS on all 24.
+- HPH20 and LOAD05: 160 records of 10 years each, 5120 channel-origin histograms. HPH10: 320 records, 10240 histograms.
+- Check 4, counts against the year rows, ran on HPH20 and LOAD05 (annual rows). It does not run on HPH10 (k 2).
+- Check 5 needs the per-camp ledger, which is off in the batch. It ran on the probe only (checks/ledgerhist_check.txt).
+- Bad cases on the batch:
+  - count, bucket and ledger exit 1 on HPH20 s1;
+  - bucket exits 1 on HPH10 s1;
+  - sumr passes here, as it must: it is check 5's case, and check 5 does not run without the ledger. It failed on the
+    LHon470 probe.
+
+**Disclosure for the scored entry.**
+- The checks above print no herd, R or J. raw_batch prints each run's log line, which includes the final goat count
+  (626-913), and extinct (false in all 24). The steward has read nothing else from these runs.
+- Analysis and the reviewer report reading no exp024 output (7bb32c7 note; analysis and reviewer messages, 2026-11-28).
+- Seen alongside, and not part of this batch: the scratch smoke test (tools/smoke_loadswitch.jsonl, an unrelated arm).
+  The steward and Chris have seen its figure.
+
 ## [RETROSPECTIVE 2026-10-25] Trials before this ledger existed (not pre-registered)
 
 Backfilled from `results/*/batch.log` launch times matched to the git history, the settings files, and

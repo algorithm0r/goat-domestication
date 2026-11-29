@@ -3,7 +3,11 @@
 #   python tools/lhist_tab.py DIR [--checks] [--bad params|hist|rec] [--nofig] [--ref022 DIR] [--ref020 DIR]
 #   python tools/lhist_tab.py probe FILE ARM [--testJ N] [--nofig] [--bad hist|rec]   (the data checks and the code path on
 #       a probe, writing beside it in lhist_probe/; its output is not a reading)
-#   python tools/lhist_tab.py selftest [--bad sign|floor|overlap|phase|rate|pool|origin|noj|jrec]
+#   python tools/lhist_tab.py selftest [--bad sign|floor|overlap|phase|rate|pool|origin|noj|jrec|all|capshare|capfloor|capyr|reporigin]
+# Review 2026-11-28 (notes/review/2026-11-28-lhist_tab.md, 6cac1f0) applied: cap - stock and born - stock are read against
+# the stock with both origins pooled (point 2); the captured share has the floor (point 3); plants for the captured
+# share's origin and floor, captures per year, the reproduction's origin and the pooled stock (point 4); the summaries
+# the registration does not ask for are labelled the tool's (point 5).
 # Writes DIR/analysis/: lhist_m2_channels.tsv, lhist_m3_records.tsv, lhist_m3_phases.tsv, lhist_m3b_rates.tsv,
 # lhist_m4_records.tsv, and figs/ (Measure 1, two PNGs per run); the summary goes to stdout.
 #
@@ -40,22 +44,26 @@
 #  2. Per seed and phase, each channel's pooled R distribution and mean, by origin (lhist_m2_channels.tsv; stdout: seeds
 #     read, median (min to max) over them of the mean R).
 #  3. Pairs: spooked - walk, ranOff - spooked, rejoined - ranOff, refetched - ranOff, lostRun - refetched, cap - stock,
-#     born - stock; by origin, per record (lhist_m3_records.tsv) and per phase (lhist_m3_phases.tsv; stdout), the
-#     difference in means and the overlap. For HPH20 and LOAD05 the first five mean differences reproduce what exp020's
+#     born - stock; per record (lhist_m3_records.tsv) and per phase (lhist_m3_phases.tsv; stdout), the difference in means
+#     and the overlap. The five event pairs are read by origin. cap - stock and born - stock are read with both origins
+#     pooled on both sides (origin "all" in the tsvs; review point 2): the goats coming in against the herd they join.
+#     Their per-origin rows (cap has origin 0 only, born origin 1 only) stay in the tsvs and stdout as descriptive. For HPH20 and LOAD05 the first five mean differences reproduce what exp020's
 #     follow-up scored (amendment point 1): stdout prints them as a reproduction, in exp020's phases A = 401..J-100,
 #     T = max(401, J-99)..J, B, C (ledger_tab.phases), records by the same middle-year rule, herd-born, median (min to max)
 #     over seeds, beside the scored medians quoted from EXPLOG (exp020 follow-up, "Where the lost herd-born goats are
 #     selected" and its LOAD05 paragraph). exp020's phases are year-exact; a 10-year record straddling a boundary moves
-#     whole, so the reproduction need not be exact.
+#     whole, so the reproduction need not be exact. The block is the tool's addition: it quotes both sets of medians
+#     and does not judge them a match or a miss (review point 5).
 #  3b. Per-bucket rates, per seed, phase and origin (lhist_m3b_rates.tsv; stdout: per bucket, median over the seeds read
 #     and their count): ranOff / walk and lostRun / walk (per 1000 walking goat-days), lostRun / ranOff and
 #     refetched / ranOff (per goat that ran off).
 #  4. Herd and wild per record (lhist_m4_records.tsv): histHerd against hist - histHerd at the same hist rows, the rows whose
 #     year lies in the record pooled the same way for both (2 rows per record at histPeriod 5, 1 at 10); their overlap and
 #     difference in means (herd - wild; bucket-midpoint means, as jump_tab.mean_counts, since hist keeps no summed R); the
-#     captured share of the stock (stock o0 n / stock n, ledgerHist); captures per year (cap n / the record's years).
-#     stdout: per phase, the median over the phase's read records per seed, then median (min to max) over seeds; and the
-#     J record per seed.
+#     captured share of the stock (stock o0 n / stock n, ledgerHist; not read at stock n < 20, review point 3); captures
+#     per year (cap n / the record's years; a count of events, no floor). stdout: per phase, the median over the phase's
+#     read records per seed, then median (min to max) over seeds (the tool's summary, not registered); and the J record
+#     per seed.
 #     Measure 5 is dropped (amendment point 1).
 # Checks (the tool stops on any; --checks prints them and stops):
 #  - each run's parameters equal its job in tools/exp024.jsonl (every key=value), with logLedgerHist 1, logLedger off,
@@ -79,6 +87,7 @@ CH = ["walk", "stock", "spooked", "caught", "ranOff", "rejoined", "refetched",
       "cap", "born", "bornW", "exIn", "lostRun", "lostNight", "culled", "died", "exOut"]
 PAIRS = [("spooked", "walk"), ("ranOff", "spooked"), ("rejoined", "ranOff"), ("refetched", "ranOff"),
          ("lostRun", "refetched"), ("cap", "stock"), ("born", "stock")]
+POOLED = [("cap", "stock"), ("born", "stock")]   # Measure 3 reads these with both origins pooled (review point 2)
 RATES = [("ranOff", "walk", 1000), ("lostRun", "walk", 1000), ("lostRun", "ranOff", 1), ("refetched", "ranOff", 1)]
 ARMS = {"HPH20": 1600, "HPH10": 3200, "LOAD05": 1600}
 FLOOR = 20
@@ -165,6 +174,22 @@ def herd_wild(d, idx):
         for k in range(NB): H[0][k] += hh[k]; W[0][k] += ha[k] - hh[k]
     H[1], W[1] = sum(H[0]), sum(W[0])
     return H, W
+def lh_all(L, k, bad=None):
+    if bad == "all" and k == "stock": return lh_get(L, k, 0)                              # wrong: the captured stock only
+    return addh(lh_get(L, k, 0), lh_get(L, k, 1))
+def pair_all(Ls, a, b, bad=None):
+    A = pooled(lh_all(L, a, bad) for L in Ls); B = pooled(lh_all(L, b, bad) for L in Ls)
+    return diff(A, B), overlap(A, B)
+def capshare(L, bad=None):
+    s0, s1 = L["s"]["stock"][0][0], L["s"]["stock"][1][0]; n = s0 + s1
+    if n < (1 if bad == "capfloor" else FLOOR): return None
+    return (s1 if bad == "capshare" else s0) / n
+def capyr(L, bad=None):
+    f, t = L["years"]
+    return (L["s"]["cap"][0][0] + L["s"]["cap"][1][0]) / ((t - f) if bad == "capyr" else (t - f + 1))
+def rep_steps(Ls, bad=None):
+    o = 0 if bad == "reporigin" else 1                                                    # herd-born, as exp020 scored
+    return {st: diff(pooled(lh_get(L, a, o) for L in Ls), pooled(lh_get(L, b, o) for L in Ls)) for st, a, b in STEPS}
 def J_of(d):
     hs = [r for r in jump_tab.herd_series(d, 100) if r[0] > 500]
     return jump_tab.jump(hs, lambda v: v >= 100, 400)[0] if hs else None
@@ -212,10 +237,29 @@ def selftest(bad=None):
         sys.exit("selftest failed: pool (hist rows 404 and 409 in record 400-409, herd and wild from the same rows)")
     L = {"h": {"walk": [[1] * 20, [2] * 20]}, "s": {"walk": [[20, 10.0, 0, 0], [40, 20.0, 0, 0]]}}
     if lh_get(L, "walk", 1, bad)[1] != 40: sys.exit("selftest failed: origin (o1 = herd-born)")
+    def LP(cells):
+        L = {"years": [400, 409], "h": {c: [[0] * NB, [0] * NB] for c in CH}, "s": {c: [[0, 0.0, 0, 0], [0, 0.0, 0, 0]] for c in CH}}
+        for (c, o), cnt in cells.items(): h = H(cnt); L["h"][c][o] = h[0]; L["s"][c][o] = [h[1], h[2], 0, 0]
+        return L
+    def at(k, n): return [n if i == k else 0 for i in range(NB)]
+    L1 = LP({("stock", 0): at(2, 30), ("stock", 1): at(10, 10), ("cap", 0): at(2, 5)})
+    if capshare(L1, bad) != 0.75: sys.exit(f"selftest failed: capshare (stock 30 captured, 10 herd-born: 0.750): {capshare(L1, bad)}")
+    if capyr(L1, bad) != 0.5: sys.exit(f"selftest failed: capyr (5 captures in record 400-409: 0.50 a year): {capyr(L1, bad)}")
+    L2 = LP({("stock", 0): at(2, 14), ("stock", 1): at(10, 5)})
+    if capshare(L2, bad) is not None: sys.exit("selftest failed: capfloor (stock n 19: not read)")
+    L3 = LP({("cap", 0): at(2, 20), ("born", 1): at(10, 20), ("stock", 0): at(2, 20), ("stock", 1): at(10, 20)})
+    c3, b3 = pair_all([L3], "cap", "stock", bad), pair_all([L3], "born", "stock", bad)
+    if None in c3 + b3 or abs(c3[0] + 0.2) > 1e-12 or abs(b3[0] - 0.2) > 1e-12 or abs(c3[1] - 0.5) > 1e-12:
+        sys.exit(f"selftest failed: all (cap - stock against both origins: -0.2, overlap 0.5; born - stock +0.2): {c3} {b3}")
+    L4 = LP({("spooked", 0): at(2, 20), ("walk", 0): at(2, 20), ("spooked", 1): at(6, 20), ("walk", 1): at(2, 20)})
+    r4 = rep_steps([L4], bad)
+    if r4["d1"] is None or abs(r4["d1"] - 0.2) > 1e-12 or r4["d2"] is not None:
+        sys.exit(f"selftest failed: reporigin (the reproduction reads origin 1: d1 +0.2, origin 0 would give 0): {r4['d1']}")
     if statistics.median([1, 2, 3, 4]) != 2.5 or med([None, 1, 3]) != (2, 1, 3, 2): sys.exit("selftest failed: median")
     print("selftest: overlap (same 1, disjoint 0, half 0.5, half at n 20 against 80); sign; floor (19 / 20 / empty / pair); rate floor by bucket; "
           "record middle label (J 405 -> 400-409 in B, J 406 -> in A); phase cover; J record; no J; herd and wild pooled "
-          "over the same hist rows; origin; median: ok")
+          "over the same hist rows; origin; captured share (0.750; n 19 not read); captures per year (0.50); "
+          "cap / born against both origins of the stock; the reproduction on origin 1; median: ok")
 
 # ---- job list and checks ----
 def jobs():
@@ -291,9 +335,9 @@ def analyse(d, recs, J, last):
             for c in CH: out["m2"][(p, c, o)] = ph_h[c]
             for a, b in PAIRS: out["m3"][(p, a, b, o)] = (diff(ph_h[a], ph_h[b]), overlap(ph_h[a], ph_h[b]))
             for a, b, sc in RATES: out["m3b"][(p, a, b, o)] = rates(ph_h[a], ph_h[b], sc)
+        for a, b in POOLED: out["m3"][(p, a, b, "all")] = pair_all(Ls, a, b)
     for p, Ls in P20.items():
-        for st, a, b in STEPS:
-            out["rep"][(p, st)] = diff(pooled(lh_get(L, a, 1) for L in Ls), pooled(lh_get(L, b, 1) for L in Ls))
+        for st, v in rep_steps(Ls).items(): out["rep"][(p, st)] = v
     phase_of = {}
     for p, Ls in P.items():
         for L in Ls: phase_of[tuple(L["years"])] = p
@@ -303,12 +347,11 @@ def analyse(d, recs, J, last):
         for o in (0, 1):
             for a, b in PAIRS:
                 A, B = lh_get(L, a, o), lh_get(L, b, o); row["pairs"][(a, b, o)] = (diff(A, B), overlap(A, B))
+        for a, b in POOLED: row["pairs"][(a, b, "all")] = pair_all([L], a, b)
         out["m3rec"].append(row)
         Hh, Ww = herd_wild(d, hist_in(d, L))
-        sn = L["s"]["stock"][0][0] + L["s"]["stock"][1][0]
         m4 = {"years": (f, t), "phase": p, "nhist": len(hist_in(d, L)), "nherd": Hh[1], "nwild": Ww[1],
-              "ov": overlap(Hh, Ww), "dm": diff(Hh, Ww), "capshare": (L["s"]["stock"][0][0] / sn) if sn else None,
-              "capyr": (L["s"]["cap"][0][0] + L["s"]["cap"][1][0]) / (t - f + 1)}
+              "ov": overlap(Hh, Ww), "dm": diff(Hh, Ww), "capshare": capshare(L), "capyr": capyr(L)}
         out["m4rec"].append(m4)
     jr = jrec(recs, J)
     if jr is not None:
@@ -375,14 +418,14 @@ def summarise(res, out_dir):
                     sc = next(x for aa, bb, x in RATES if (aa, bb) == (a, b))
                     f.write(f"{arm}\t{s}\t{p}\t{a}\t{b}\t{o}\t{sc}\t" + "\t".join('' if x is None else f'{x:.6f}' for x in v) + "\n")
     with open(os.path.join(out_dir, "lhist_m4_records.tsv"), "w", encoding="utf-8") as f:
-        f.write("arm\tseed\tfrom\tto\tphase\thistRows\tnHerd\tnWild\toverlap\tdiffHerdWild\tcapturedShare\tcapturesPerYear\n")
+        f.write("arm\tseed\tfrom\tto\tphase\thistRows\tnHerd\tnWild\toverlap\tdiffHerdWildMidpoint\tcapturedShare\tcapturesPerYear\n")
         for arm in res:
             for s in seeds(arm):
                 for m in res[arm][s]["m4rec"]:
                     g = lambda v, p=6: "" if v is None else f"{v:.{p}f}"
                     f.write(f"{arm}\t{s}\t{m['years'][0]}\t{m['years'][1]}\t{m['phase']}\t{m['nhist']}\t{m['nherd']}\t{m['nwild']}\t"
                             f"{g(m['ov'])}\t{g(m['dm'])}\t{g(m['capshare'])}\t{g(m['capyr'], 2)}\n")
-    O = {0: "captured", 1: "herd-born"}
+    O = {0: "captured", 1: "herd-born", "all": "both"}
     for arm in res:
         S = seeds(arm); PH = ["A", "B", "C"]
         print(f"\n=== {arm} ({len(S)} seeds) ===")
@@ -391,7 +434,13 @@ def summarise(res, out_dir):
             for o in (0, 1):
                 for c in CH:
                     print(f"  {p} {O[o]:9s} {c:9s} {fm(med([mean(res[arm][s]['m2'].get((p, c, o))) for s in S]), 4, False)}")
-        print("Measure 3: pairs per phase, by origin: difference in means (first - second) and overlap; median (min to max; seeds read)")
+        print("Measure 3: pairs per phase: difference in means (first - second) and overlap; median (min to max; seeds read)")
+        print("  cap - stock and born - stock, Measure 3's reading: both origins pooled on both sides")
+        for p in PH:
+            for a, b in POOLED:
+                v = [res[arm][s]["m3"].get((p, a, b, "all")) for s in S]
+                print(f"  {p} {'both':9s} {a + ' - ' + b:22s} diff {fm(med([x[0] for x in v if x]))}  overlap {fm(med([x[1] for x in v if x]), 3, False)}")
+        print("  the event pairs by origin; cap - stock and born - stock by origin are descriptive (cap has origin 0 only, born 1 only)")
         if arm in ("HPH20", "LOAD05"):
             print("  (the first five mean differences reproduce what exp020's follow-up scored for this arm; reproduction below)")
         for p in PH:
@@ -409,28 +458,28 @@ def summarise(res, out_dir):
                         cells.append("-" if m is None else f"{m[0]:.3f}[{m[3]}]")
                     unit = "per 1000 walking goat-days" if sc == 1000 else "per goat that ran off"
                     print(f"  {p} {O[o]:9s} {a}/{b} ({unit}): " + " ".join(cells))
-        print("Measure 4: herd - wild per record (same hist rows); per seed, the median over the phase's read records; then median (min to max; seeds)")
+        print("Measure 4: herd - wild per record (same hist rows); the tool's summary, not registered: per seed, the median over the phase's read records; then median (min to max; seeds)")
         for p in PH:
-            for key, lab, pr, sg in (("ov", "overlap", 3, False), ("dm", "herd - wild mean R", 4, True), ("capshare", "captured share of stock", 3, False), ("capyr", "captures per year", 2, False)):
+            for key, lab, pr, sg in (("ov", "overlap", 3, False), ("dm", "herd - wild mean R (midpts)", 4, True), ("capshare", "captured share of stock", 3, False), ("capyr", "captures per year", 2, False)):
                 per = []
                 for s in S:
                     rs = [m[key] for m in res[arm][s]["m4rec"] if m["phase"] == p]
                     x = med(rs); per.append(None if x is None else x[0])
-                print(f"  {p} {lab:24s} {fm(med(per), pr, sg)}")
-        print("The J record, per seed (Measure 3 herd-born diff / overlap; Measure 4)")
+                print(f"  {p} {lab:27s} {fm(med(per), pr, sg)}")
+        print("The J record, per seed (Measure 3 diff / overlap: event pairs herd-born, cap and born against both origins; Measure 4)")
         for s in S:
             jr = res[arm][s]["jrec"]
             if jr is None: print(f"  s{s}: no J"); continue
             (f, t), r3, r4 = jr
             pr = "; ".join(f"{a}-{b} {fs(dm)} / {'not read' if ov is None else f'{ov:.3f}'}"
-                           for (a, b), (dm, ov) in ((ab, r3["pairs"][ab + (1,)]) for ab in PAIRS))
+                           for (a, b), (dm, ov) in ((ab, r3["pairs"][ab + ("all" if ab in POOLED else 1,)]) for ab in PAIRS))
             ov = "not read" if r4["ov"] is None else f"{r4['ov']:.3f}"
-            cs = "-" if r4["capshare"] is None else f"{r4['capshare']:.3f}"
-            print(f"  s{s}: J {res[arm][s]['J']}, record {f + 1}-{t + 1} ({r3['phase']}): {pr}; herd-wild overlap {ov}, diff {fs(r4['dm'])}, "
+            cs = "not read" if r4["capshare"] is None else f"{r4['capshare']:.3f}"
+            print(f"  s{s}: J {res[arm][s]['J']}, record {f + 1}-{t + 1} ({r3['phase']}): {pr}; herd-wild overlap {ov}, diff (midpoints) {fs(r4['dm'])}, "
                   f"captured share {cs}, captures per year {r4['capyr']:.2f}")
         if arm in ("HPH20", "LOAD05"):
-            print(f"Reproduction of exp020's scored steps (herd-born; exp020's phases A 401..J-100, T, B, C; records by middle year): "
-                  f"median (min to max; seeds read) | scored median (exp020{' REF' if arm == 'HPH20' else ' LOAD05'})")
+            print(f"Reproduction of exp020's scored steps, the tool's addition (herd-born; exp020's phases A 401..J-100, T, B, C; records by "
+                  f"middle year): median (min to max; seeds read) | scored median (exp020{' REF' if arm == 'HPH20' else ' LOAD05'}); quoted, not judged")
             for p in ("A", "T", "B", "C"):
                 for st, a, b in STEPS:
                     m = med([res[arm][s]["rep"].get((p, st)) for s in S])
